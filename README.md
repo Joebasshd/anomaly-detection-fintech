@@ -123,7 +123,66 @@ The system uses two machine learning models for anomaly detection:
 
 
 
-## **How to Run the System**
+## **Real-Time System**
+
+Alongside the batch script, `app/` runs the same idea as a live service: transactions arrive in a database as raw log lines and are parsed and scored within a fraction of a second.
+
+```
+simulator ─┐
+           ├─> raw_logs ──> worker: parse → features → score ──> transactions ──> FastAPI
+POST /logs ┘   (pending)        (background thread)            (score + reason)
+```
+
+| File | Responsibility |
+| --- | --- |
+| `app/simulator.py` | Writes messy log lines in the seven source formats, including labelled, planted anomalies |
+| `app/database.py` | Tables: `raw_logs` (inbox and processing status) and `transactions` (parsed and scored) |
+| `app/worker.py` | Picks up pending logs, oldest first, and processes each in its own database transaction |
+| `app/features.py` | Computes features from a transaction and that user's *earlier* transactions only |
+| `app/scoring.py` | Isolation Forest, detection rules and SHAP-based explanations |
+| `app/bootstrap.py` | On first start, loads the CSV as user history and trains the model |
+| `app/api.py` | HTTP endpoints; also starts the worker and simulator |
+
+### **Run it**
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m uvicorn app.api:app
+```
+
+Open http://127.0.0.1:8000/docs to try every endpoint. The first start takes longer because it trains the model. Run the tests with `.venv\Scripts\python -m pytest`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /logs` | Submit a raw log line; returns immediately with an id |
+| `GET /logs/{id}` | See its status and the resulting transaction |
+| `GET /logs?status=rejected` | Inspect lines that could not be parsed |
+| `GET /transactions?is_anomaly=true` | Flagged transactions with explanations; also filters by `user_id` |
+| `GET /stats` | Throughput, latency, planted anomalies caught and false alarms |
+| `POST /simulator/start?logs_per_second=5`, `POST /simulator/stop` | Control simulated traffic |
+| `GET /health` | Worker state and backlog |
+
+Settings are environment variables: `DATABASE_URL`, `MODEL_PATH`, `HISTORY_CSV`, `SIMULATOR_AUTOSTART` and `SIMULATOR_RATE`. To start from scratch, stop the server and delete the `data/` folder.
+
+### **How a transaction gets flagged**
+
+* **Rules** flag amounts at least 4 standard deviations above, and at least double, the user's average, and any fifth transaction within an hour.
+* **The model** flags unusual combinations, such as a new location together with a new device.
+
+Both are needed. An Isolation Forest cannot extrapolate beyond its training range, so on its own it missed over 90% of planted amount spikes.
+
+### **Limitations**
+
+* There is no authentication, so keep the server on your own machine.
+* Run a single server process: scoring relies on each user's transactions being processed in order.
+* The parser discards currency symbols, so €100, £100 and $100 are treated as the same amount.
+* The historical data is synthetic and the anomalies are planted, so detection rates here do not predict real-world performance.
+
+
+## **How to Run the Batch Script**
 
    ```bash
  python main.py synthetic_dirty_transaction_logs.csv --output output.csv

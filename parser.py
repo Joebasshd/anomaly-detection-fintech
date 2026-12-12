@@ -34,7 +34,7 @@ LOCATION_REGEX = re.compile(
     [$€£]?                    # optional currency before
     (?P<float>\d+\.\d+)       # mandatory float
     [$€£]?                    # optional currency after
-    (?:\s*(?:[-\|\@:\#\.\/]+  # skip separators
+    (?:\s*(?:[-\|\@:\#\.\/]   # one separator per repeat; a nested + backtracks exponentially
       |(?:\b(?:{'|'.join(LOCATION_STOPWORDS)})\:?\b)
     ))*                       # repeat
     \s*
@@ -127,7 +127,7 @@ def parse_general_line(line: str) -> Dict[str, Any]:
         amt = float(m_amt.group())
 
     # Location
-    # location = None
+    location = None
     m_loc = LOCATION_REGEX.search(line)
     if m_loc:
         location = m_loc.group("location")
@@ -135,7 +135,7 @@ def parse_general_line(line: str) -> Dict[str, Any]:
         location = "No data"
 
     # Device
-    device = extract_device_after_location(line, m_loc)# if m_loc else "No data"
+    device = extract_device_after_location(line, m_loc) if m_loc else "No data"
 
     if device == "None":
         device = "No data"
