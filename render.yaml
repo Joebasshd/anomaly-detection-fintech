@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: anomaly-detection-fintech
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOW_SIMULATOR_CONTROL
+        value: "false"

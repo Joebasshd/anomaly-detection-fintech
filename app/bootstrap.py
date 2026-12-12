@@ -9,6 +9,7 @@ import pandas as pd
 from sqlalchemy import insert, select
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.config import Settings
 from app.database import Transaction, build_engine
 from app.scoring import AnomalyScorer
 from currency import to_gbp
@@ -95,3 +96,17 @@ def load_or_train_scorer(sessions: sessionmaker[Session], model_path: Path) -> A
     if model_path.exists():
         return AnomalyScorer.load(model_path)
     return train_scorer(sessions, model_path)
+
+
+def main() -> None:
+    """Prepare the database and model ahead of time, so that the server starts quickly."""
+    settings = Settings()
+    engine = build_engine(settings.database_url)
+    sessions = sessionmaker(engine)
+    load_history(sessions, settings.history_csv)
+    load_or_train_scorer(sessions, settings.model_path)
+    engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

@@ -3,7 +3,8 @@ import { describeWhen, element, formatMoney, rejectedBadge, resultBadge } from "
 import { PRESETS } from "./presets.js";
 
 const API_URL = (window.API_URL ?? "").replace(/\/+$/, "");
-const POLL_MS = 2000;
+const POLL_MS = 3000;
+const SLOW_START_MS = 4000;
 const RETRY_MS = 5000;
 const RESULT_TIMEOUT_MS = 30_000;
 const MAX_LINES = 10;
@@ -48,6 +49,10 @@ function setConnection(state, label) {
   if ($("connection").textContent === label) return;
   $("connection").dataset.state = state;
   $("connection").textContent = label;
+}
+
+function showWaiting() {
+  setConnection("connecting", "Waking up the server, which can take a minute or two");
 }
 
 function renderStats({ stats, simulator }) {
@@ -201,7 +206,7 @@ async function poll() {
         await refreshFeed();
       } catch {
         delay = RETRY_MS;
-        setConnection("connecting", "Waiting for the server, which can take a minute to wake up");
+        showWaiting();
       }
     }
     await wait(delay);
@@ -314,4 +319,8 @@ for (const preset of PRESETS) {
   $("presets").append(button);
 }
 
+// Free hosts hold the first request open while the server wakes, so it never fails.
+setTimeout(() => {
+  if (!latestFeed) showWaiting();
+}, SLOW_START_MS);
 poll();

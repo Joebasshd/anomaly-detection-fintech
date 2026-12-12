@@ -180,8 +180,8 @@ The dashboard is at http://127.0.0.1:8000 and the interactive API documentation 
 
 Netlify only hosts static files, so the dashboard and the Python backend are deployed separately.
 
-1. **Backend:** deploy the `Dockerfile` on any host that runs containers. Set `ALLOW_SIMULATOR_CONTROL=false` so that visitors cannot stop the traffic for everyone, and use `/health` as the health check. `PORT` is respected if the host sets it.
-2. **Database (optional):** set `DATABASE_URL` to a PostgreSQL URL. Without one, the container uses SQLite and starts afresh whenever it is replaced.
+1. **Backend:** on [Render](https://render.com), create a Blueprint from this repository and `render.yaml` sets everything up on the free plan. That plan sleeps when idle and takes a minute or two to wake. Any other host that runs containers also works with the `Dockerfile`: set `ALLOW_SIMULATOR_CONTROL=false` so that visitors cannot stop the traffic for everyone, and use `/health` as the health check. `PORT` is respected if the host sets it.
+2. **Database (optional):** set `DATABASE_URL` to a PostgreSQL URL. Without one, the container uses SQLite and starts afresh whenever it is replaced or wakes from sleep.
 3. **Dashboard:** import this repository in Netlify and add an environment variable `API_URL` with the backend's public `https://` address. `netlify.toml` covers the rest. Redeploy after changing `API_URL`.
 
 Run exactly one backend instance. The worker and simulator live inside it, and scoring relies on each user's transactions being processed in order.
