@@ -1,0 +1,8 @@
+*
+!app
+!frontend
+!requirements.txt
+!parser.py
+!currency.py
+!synthetic_dirty_transaction_logs.csv
+**/__pycache__

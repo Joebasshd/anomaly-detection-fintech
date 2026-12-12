@@ -1,0 +1,4 @@
+[build]
+  base = "frontend"
+  publish = "."
+  command = "test -n \"$API_URL\" && echo \"window.API_URL = '$API_URL';\" > config.js"

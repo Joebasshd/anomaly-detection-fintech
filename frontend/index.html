@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Transaction monitor</title>
+    <meta name="description" content="Simulated bank transactions, parsed and checked for fraud as they arrive." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M8 1l7 7-7 7-7-7z' fill='%23dc3c3d'/></svg>" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="config.js" defer></script>
+    <script src="app.js" type="module"></script>
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <h1>Transaction monitor</h1>
+        <p>Simulated bank transactions, parsed and checked for fraud as they arrive.</p>
+      </div>
+      <div class="header-controls">
+        <span id="connection" class="connection" data-state="connecting" role="status">Connecting</span>
+        <button id="pause" type="button" aria-pressed="false">Pause view</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="tiles" aria-label="Summary">
+        <div class="tile"><span>Transactions scored</span><strong id="scored">–</strong><small id="rejected">&nbsp;</small></div>
+        <div class="tile"><span>Flagged</span><strong id="flagged">–</strong><small id="flagged-share">&nbsp;</small></div>
+        <div class="tile"><span>Planted fraud caught</span><strong id="caught">–</strong><small id="false-alarms">&nbsp;</small></div>
+        <div class="tile"><span>Time from arrival to score</span><strong id="latency">–</strong><small>Average of the last 200</small></div>
+      </section>
+
+      <section class="card" aria-labelledby="chart-title">
+        <div class="card-heading">
+          <h2 id="chart-title">Latest transactions by amount</h2>
+          <ul class="legend">
+            <li><svg viewBox="0 0 12 12"><circle class="dot-normal" cx="6" cy="6" r="4" /></svg>Normal</li>
+            <li><svg viewBox="0 0 12 12"><path class="dot-flagged" d="M6 0l6 6-6 6-6-6z" /></svg>Flagged</li>
+          </ul>
+        </div>
+        <div id="chart" class="chart" tabindex="0" role="img" aria-label="Scatter chart of transaction amounts over simulated time. Use the left and right arrow keys to step through transactions. The same data is in the Incoming logs table."></div>
+        <div id="tooltip" class="tooltip" role="status" hidden></div>
+      </section>
+
+      <section class="card try-card" aria-labelledby="try-title">
+        <h2 id="try-title">Try to get past it</h2>
+        <p>Pick a starting point, edit it if you like, then send it through the live system.</p>
+        <div id="presets" class="presets"></div>
+        <form id="try-form">
+          <label for="raw-logs">Raw log lines, one per line</label>
+          <textarea id="raw-logs" rows="6" spellcheck="false" required></textarea>
+          <button class="primary" type="submit">Send</button>
+        </form>
+        <div id="try-results" aria-live="polite"></div>
+      </section>
+
+      <section class="card" aria-labelledby="alerts-title">
+        <div class="card-heading">
+          <h2 id="alerts-title">Alerts to review</h2>
+          <button id="retrain" type="button">Retrain model</button>
+        </div>
+        <p id="model-status">&nbsp;</p>
+        <p id="action-error" class="error" role="alert" hidden></p>
+        <ol id="alerts" class="alerts"></ol>
+        <p id="no-alerts" class="empty">No alerts yet. About 1 in 50 simulated transactions is planted fraud.</p>
+      </section>
+
+      <section class="card logs-card" aria-labelledby="logs-title">
+        <h2 id="logs-title">Incoming logs</h2>
+        <p>Logs arrive in seven different formats. The parser turns each one into the same columns.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="logs-title">
+          <table>
+            <thead>
+              <tr><th>Raw log</th><th>User</th><th>Type</th><th class="number">Amount</th><th>Location</th><th>Device</th><th>Result</th></tr>
+            </thead>
+            <tbody id="logs"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer>Everything here is synthetic: no real people, accounts or money. Times are simulated and run faster than real time.</footer>
+  </body>
+</html>

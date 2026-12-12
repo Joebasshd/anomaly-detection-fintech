@@ -2,19 +2,22 @@ import logging
 import threading
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import FAILED, PENDING, PROCESSED, REJECTED, RawLog, Transaction, utc_now
 from app.features import HISTORY_LIMIT, MISSING
 from app.scoring import AnomalyScorer
+from currency import to_gbp
 from parser import parse_record
 
 logger = logging.getLogger(__name__)
 
 REQUIRED_FIELDS = ("timestamp", "user_id", "txn_type", "txn_amount")
 BATCH_SIZE = 100
+PRUNE_EVERY = 500
+MAX_AMOUNT = 1_000_000_000
 
 
 class PipelineWorker:
@@ -25,10 +28,15 @@ class PipelineWorker:
     """
 
     def __init__(
-        self, sessions: sessionmaker[Session], scorer: AnomalyScorer, poll_seconds: float
+        self,
+        sessions: sessionmaker[Session],
+        scorer: AnomalyScorer,
+        poll_seconds: float,
+        logs_kept: int,
     ):
+        self.scorer = scorer
         self._sessions = sessions
-        self._scorer = scorer
+        self._logs_kept = logs_kept
         self._poll_seconds = poll_seconds
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="pipeline-worker", daemon=True)
@@ -59,10 +67,28 @@ class PipelineWorker:
             self._process(log_id)
         return len(log_ids)
 
+    def prune(self) -> None:
+        """Delete all but the newest live logs and their transactions."""
+        with self._sessions.begin() as session:
+            newest = session.scalar(select(func.max(RawLog.id))) or 0
+            expired = select(RawLog.id).where(
+                RawLog.id <= newest - self._logs_kept, RawLog.status != PENDING
+            )
+            for statement in (
+                delete(Transaction).where(Transaction.raw_log_id.in_(expired)),
+                delete(RawLog).where(RawLog.id.in_(expired)),
+            ):
+                session.execute(statement, execution_options={"synchronize_session": False})
+
     def _run(self) -> None:
+        handled_since_prune = PRUNE_EVERY
         while not self._stop.is_set():
             try:
+                if handled_since_prune >= PRUNE_EVERY:
+                    self.prune()
+                    handled_since_prune = 0
                 handled = self.process_pending()
+                handled_since_prune += handled
             except Exception:
                 logger.exception("Pipeline batch interrupted; pending logs will be retried")
                 handled = 0
@@ -93,6 +119,10 @@ class PipelineWorker:
             raw_log.status = REJECTED
             raw_log.error = f"Could not read: {', '.join(missing)}"
             return
+        if record["txn_amount"] > MAX_AMOUNT:
+            raw_log.status = REJECTED
+            raw_log.error = f"Amount is above the limit of {MAX_AMOUNT:,}"
+            return
 
         txn = Transaction(
             raw_log_id=raw_log.id,
@@ -100,6 +130,8 @@ class PipelineWorker:
             timestamp=datetime.fromisoformat(record["timestamp"]),
             txn_type=record["txn_type"],
             txn_amount=record["txn_amount"],
+            currency=record["currency"],
+            amount_gbp=to_gbp(record["txn_amount"], record["currency"]),
             location=record["location"] or MISSING,
             device=record["device"] or MISSING,
         )
@@ -110,7 +142,7 @@ class PipelineWorker:
             .limit(HISTORY_LIMIT)
         ).all()
 
-        score = self._scorer.score(txn, history)
+        score = self.scorer.score(txn, history)
         txn.anomaly_score = score.anomaly_score
         txn.is_anomaly = score.is_anomaly
         txn.detected_by = score.detected_by

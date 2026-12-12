@@ -48,7 +48,7 @@ def add_transaction_frequency_features(df):
     df.fillna({'time_since_last_txn': 0}, inplace=True)
 
     # Transaction count in the last 24 hours
-    txn_count_24hr_series = df.groupby('user_id').rolling('24h', on='timestamp')['timestamp'].count().reset_index(drop=True)
+    txn_count_24hr_series = df.groupby('user_id').rolling('24h', on='timestamp')['timestamp'].count().to_numpy()
     df['txn_count_24hr'] = txn_count_24hr_series
 
     # Location change frequency (relative to total transactions per user)

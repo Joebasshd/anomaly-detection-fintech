@@ -18,6 +18,7 @@ def settings(tmp_path, model_path):
         model_path=model_path,
         simulator_autostart=False,
         worker_poll_seconds=0.01,
+        snapshot_seconds=0,
     )
 
 

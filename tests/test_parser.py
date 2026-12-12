@@ -4,7 +4,15 @@ from datetime import datetime
 import pytest
 
 from app.simulator import LOG_FORMATS, Event
+from currency import CURRENCY_BY_SYMBOL
 from parser import parse_record
+
+
+FORMATS_WITHOUT_CURRENCY = (LOG_FORMATS[0], LOG_FORMATS[-1])
+
+
+def expected_currency(render, symbol):
+    return "GBP" if render in FORMATS_WITHOUT_CURRENCY else CURRENCY_BY_SYMBOL[symbol]
 
 
 @pytest.mark.parametrize("render", LOG_FORMATS)
@@ -20,6 +28,7 @@ def test_every_simulated_format_parses_back_to_the_original(render, currency):
         "txn_amount": 1234.5,
         "location": "Leeds",
         "device": "Samsung Galaxy S10",
+        "currency": expected_currency(render, currency),
     }
 
 

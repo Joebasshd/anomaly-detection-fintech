@@ -10,6 +10,9 @@ PROCESSED = "processed"
 REJECTED = "rejected"
 FAILED = "failed"
 
+FRAUD = "fraud"
+LEGITIMATE = "legitimate"
+
 
 def utc_now() -> datetime:
     """Current UTC time without tzinfo, because SQLite drops timezone information."""
@@ -50,6 +53,8 @@ class Transaction(Base):
     timestamp: Mapped[datetime]
     txn_type: Mapped[str] = mapped_column(String(20))
     txn_amount: Mapped[float]
+    currency: Mapped[str] = mapped_column(String(3))
+    amount_gbp: Mapped[float]
     location: Mapped[str] = mapped_column(String(100))
     device: Mapped[str] = mapped_column(String(500))
     anomaly_score: Mapped[float | None]
@@ -57,16 +62,28 @@ class Transaction(Base):
     detected_by: Mapped[str | None] = mapped_column(String(20))
     explanation: Mapped[str | None] = mapped_column(Text)
 
+    verdict: Mapped[str | None] = mapped_column(String(20))
+
     raw_log: Mapped[RawLog | None] = relationship(back_populates="transaction")
 
     __table_args__ = (Index("ix_transactions_user_timestamp", "user_id", "timestamp"),)
 
+    @property
+    def is_trusted(self) -> bool:
+        """Whether this counts as normal behaviour; a reviewer's verdict overrides the detectors."""
+        if self.verdict is not None:
+            return self.verdict == LEGITIMATE
+        return not self.is_anomaly
+
 
 def build_engine(database_url: str) -> Engine:
     """Create the engine and any missing tables."""
-    url = make_url(database_url)
+    # Hosting providers hand out postgres:// URLs, which SQLAlchemy does not recognise.
+    url = make_url(database_url.replace("postgres://", "postgresql://", 1))
+    if url.drivername == "postgresql":
+        url = url.set(drivername="postgresql+psycopg")
     if url.get_backend_name() != "sqlite":
-        engine = create_engine(url)
+        engine = create_engine(url, pool_pre_ping=True)
     else:
         if url.database and url.database != ":memory:":
             Path(url.database).parent.mkdir(parents=True, exist_ok=True)

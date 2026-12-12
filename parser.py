@@ -4,6 +4,8 @@ from datetime import datetime
 import pandas as pd
 from typing import Optional, Dict, Any, List
 
+from currency import CURRENCY_BY_SYMBOL, DEFAULT_CURRENCY
+
 # Setup logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -27,6 +29,7 @@ TRANSACTION_KEYWORDS = [
 TXN_PATTERN    = re.compile(r'\b(' + '|'.join(TRANSACTION_KEYWORDS) + r')\b',
                             re.IGNORECASE)
 AMOUNT_PATTERN = re.compile(r"\d+\.\d+") 
+CURRENCY_PATTERN = re.compile(r"([$€£])\s?\d+\.\d+|\d+\.\d+\s?([$€£])")
 
 LOCATION_STOPWORDS = {"of", "to", "in", "at", "atm", "user", "from"}
 LOCATION_REGEX = re.compile(
@@ -76,6 +79,12 @@ def extract_device_after_location(line: str, loc_m: re.Match) -> str:
     
     result = re.sub(r"[ \-|\@:/#\.>]+$", "", rest)
     return result if result else "No data"
+
+
+def parse_currency(line: str) -> str:
+    """Return the currency code beside the amount, or the default if there is no symbol."""
+    match = CURRENCY_PATTERN.search(line)
+    return CURRENCY_BY_SYMBOL[match.group(1) or match.group(2)] if match else DEFAULT_CURRENCY
 
 
 def parse_raw_format(line: str) -> Optional[Dict[str, Any]]:
@@ -157,6 +166,7 @@ def parse_record(line: str) -> Dict[str, Any]:
     rec = parse_raw_format(line)
     if rec is None:
         rec = parse_general_line(line)
+    rec["currency"] = parse_currency(line)
     return rec
 
 

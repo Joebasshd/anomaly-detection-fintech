@@ -1,8 +1,9 @@
-pandas
+pandas<4
 shap
 scikit-learn
 numpy
 fastapi
-uvicorn
+uvicorn[standard]
 sqlalchemy>=2.0
 joblib
+psycopg[binary]

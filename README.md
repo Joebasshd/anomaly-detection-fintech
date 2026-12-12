@@ -125,11 +125,11 @@ The system uses two machine learning models for anomaly detection:
 
 ## **Real-Time System**
 
-Alongside the batch script, `app/` runs the same idea as a live service: transactions arrive in a database as raw log lines and are parsed and scored within a fraction of a second.
+Alongside the batch script, `app/` runs the same idea as a live service: transactions arrive in a database as raw log lines and are parsed and scored within a fraction of a second. `frontend/` is a public dashboard where anyone can watch the traffic, review alerts and try to get a transaction past the detectors.
 
 ```
 simulator ─┐
-           ├─> raw_logs ──> worker: parse → features → score ──> transactions ──> FastAPI
+           ├─> raw_logs ──> worker: parse → features → score ──> transactions ──> FastAPI ──> dashboard
 POST /logs ┘   (pending)        (background thread)            (score + reason)
 ```
 
@@ -137,15 +137,23 @@ POST /logs ┘   (pending)        (background thread)            (score + reason
 | --- | --- |
 | `app/simulator.py` | Writes messy log lines in the seven source formats, including labelled, planted anomalies |
 | `app/database.py` | Tables: `raw_logs` (inbox and processing status) and `transactions` (parsed and scored) |
-| `app/worker.py` | Picks up pending logs, oldest first, and processes each in its own database transaction |
+| `app/worker.py` | Picks up pending logs, oldest first, and deletes the oldest live data |
 | `app/features.py` | Computes features from a transaction and that user's *earlier* transactions only |
 | `app/scoring.py` | Isolation Forest, detection rules and SHAP-based explanations |
-| `app/bootstrap.py` | On first start, loads the CSV as user history and trains the model |
-| `app/api.py` | HTTP endpoints; also starts the worker and simulator |
+| `app/bootstrap.py`, `app/retraining.py` | Load the CSV as user history; train and retrain the model |
+| `app/api.py`, `app/reports.py` | HTTP endpoints and the shared dashboard snapshot |
+| `currency.py` | Converts amounts to pounds at fixed rates |
+| `frontend/` | Static dashboard: plain HTML, CSS and JavaScript with no build step |
 
 ### **Run it**
 
-Windows PowerShell:
+With Docker, which includes PostgreSQL:
+
+```
+docker compose up --build
+```
+
+Or without Docker, using a local SQLite file (Windows PowerShell):
 
 ```powershell
 python -m venv .venv
@@ -153,19 +161,42 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.api:app
 ```
 
-Open http://127.0.0.1:8000/docs to try every endpoint. The first start takes longer because it trains the model. Run the tests with `.venv\Scripts\python -m pytest`.
+The dashboard is at http://127.0.0.1:8000 and the interactive API documentation at http://127.0.0.1:8000/docs. The first start takes longer because it trains the model. Run the tests with `.venv\Scripts\python -m pytest`.
 
 | Endpoint | Purpose |
 | --- | --- |
+| `GET /feed` | Everything the dashboard shows, in one request |
 | `POST /logs` | Submit a raw log line; returns immediately with an id |
 | `GET /logs/{id}` | See its status and the resulting transaction |
 | `GET /logs?status=rejected` | Inspect lines that could not be parsed |
 | `GET /transactions?is_anomaly=true` | Flagged transactions with explanations; also filters by `user_id` |
+| `PUT /transactions/{id}/review` | Mark a transaction as `fraud` or `legitimate` |
+| `POST /model/retrain` | Retrain in the background, at most once a minute |
 | `GET /stats` | Throughput, latency, planted anomalies caught and false alarms |
 | `POST /simulator/start?logs_per_second=5`, `POST /simulator/stop` | Control simulated traffic |
 | `GET /health` | Worker state and backlog |
 
-Settings are environment variables: `DATABASE_URL`, `MODEL_PATH`, `HISTORY_CSV`, `SIMULATOR_AUTOSTART` and `SIMULATOR_RATE`. To start from scratch, stop the server and delete the `data/` folder.
+### **Deploy it**
+
+Netlify only hosts static files, so the dashboard and the Python backend are deployed separately.
+
+1. **Backend:** deploy the `Dockerfile` on any host that runs containers. Set `ALLOW_SIMULATOR_CONTROL=false` so that visitors cannot stop the traffic for everyone, and use `/health` as the health check. `PORT` is respected if the host sets it.
+2. **Database (optional):** set `DATABASE_URL` to a PostgreSQL URL. Without one, the container uses SQLite and starts afresh whenever it is replaced.
+3. **Dashboard:** import this repository in Netlify and add an environment variable `API_URL` with the backend's public `https://` address. `netlify.toml` covers the rest. Redeploy after changing `API_URL`.
+
+Run exactly one backend instance. The worker and simulator live inside it, and scoring relies on each user's transactions being processed in order.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | SQLite file in `data/` | Where everything is stored |
+| `SIMULATOR_RATE` | `2` | Simulated logs per second |
+| `SIMULATOR_AUTOSTART` | `true` | Start simulated traffic with the server |
+| `ALLOW_SIMULATOR_CONTROL` | `true` | Whether the start and stop endpoints work |
+| `LIVE_LOGS_KEPT` | `20000` | Older live logs are deleted, so storage stays bounded |
+| `MAX_PENDING_LOGS` | `1000` | Submissions are refused while this many are waiting |
+| `MODEL_PATH`, `HISTORY_CSV` | | Locations of the saved model and the historical data |
+
+To start from scratch, run `docker compose down -v`, or delete the `data/` folder if you are not using Docker.
 
 ### **How a transaction gets flagged**
 
@@ -174,11 +205,13 @@ Settings are environment variables: `DATABASE_URL`, `MODEL_PATH`, `HISTORY_CSV`,
 
 Both are needed. An Isolation Forest cannot extrapolate beyond its training range, so on its own it missed over 90% of planted amount spikes.
 
+Reviews feed back in two ways. A verdict changes that user's baseline immediately: after "false alarm", the same place and device are no longer new. Retraining then leaves out confirmed fraud and includes false alarms.
+
 ### **Limitations**
 
-* There is no authentication, so keep the server on your own machine.
-* Run a single server process: scoring relies on each user's transactions being processed in order.
-* The parser discards currency symbols, so €100, £100 and $100 are treated as the same amount.
+* There is no login. Anyone with the link can submit logs, review alerts and retrain the model, which suits a demo with synthetic data and nothing else. The dashboard never shows one visitor's text to another, but the `/logs` and `/transactions` endpoints do.
+* Exchange rates are fixed, and amounts without a currency symbol are assumed to be pounds.
+* There are no database migrations. After changing the tables, start from scratch.
 * The historical data is synthetic and the anomalies are planted, so detection rates here do not predict real-world performance.
 
 

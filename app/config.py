@@ -34,4 +34,15 @@ class Settings:
     simulator_rate: float = field(
         default_factory=lambda: float(os.getenv("SIMULATOR_RATE", "2"))
     )
+    allow_simulator_control: bool = field(
+        default_factory=lambda: _env_flag("ALLOW_SIMULATOR_CONTROL", True)
+    )
+    max_pending_logs: int = field(
+        default_factory=lambda: int(os.getenv("MAX_PENDING_LOGS", "1000"))
+    )
+    live_logs_kept: int = field(
+        default_factory=lambda: int(os.getenv("LIVE_LOGS_KEPT", "20000"))
+    )
+    snapshot_seconds: float = 1.5
+    retrain_cooldown_seconds: float = 60
     worker_poll_seconds: float = 0.2

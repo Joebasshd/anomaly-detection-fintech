@@ -22,6 +22,7 @@ except ImportError:
 import parser as log_parser
 import features
 import model as anomaly_model
+from currency import to_gbp
 from explain import explain_anomaly_naturally
 
 # Setup logging
@@ -59,6 +60,11 @@ def _custom_preprocess_and_scale(df: pd.DataFrame) -> pd.DataFrame:
     logger.info("Preprocessing and scaling features...")
     df_working = df.copy()
     df_working['orig_idx'] = df_working.index
+    if 'currency' in df_working.columns:
+        df_working['txn_amount'] = [
+            to_gbp(amount, currency)
+            for amount, currency in zip(df_working['txn_amount'], df_working.pop('currency'))
+        ]
 
     user_features = features.engineer_user_features(df_working)
     df_working = df_working.merge(user_features, on='user_id', how='left')
@@ -137,9 +143,10 @@ def process_file(
     shap_values = explainer.shap_values(X_features_df)
 
     explanations: list[str] = []
-    for row_idx in anomalies_df.index:
-        shap_row = shap_values[row_idx]
-        instance = X_features_df.loc[row_idx]
+    # shap_values is positional, but the index holds pre-sort row labels.
+    for position in X_features_df.index.get_indexer(anomalies_df.index):
+        shap_row = shap_values[position]
+        instance = X_features_df.iloc[position]
         explanation = explain_anomaly_naturally(
             instance=instance,
             shap_vals=shap_row,
