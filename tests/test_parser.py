@@ -4,8 +4,8 @@ from datetime import datetime
 import pytest
 
 from app.simulator import LOG_FORMATS, Event
-from currency import CURRENCY_BY_SYMBOL
-from parser import parse_record
+from common.currency import CURRENCY_BY_SYMBOL
+from common.parser import parse_record
 
 
 FORMATS_WITHOUT_CURRENCY = (LOG_FORMATS[0], LOG_FORMATS[-1])

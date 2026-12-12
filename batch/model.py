@@ -3,9 +3,12 @@ import pandas as pd
 from sklearn.ensemble import IsolationForest
 import logging
 import pickle  # Importing pickle to save the model
+from pathlib import Path
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+MODEL_PATH = Path(__file__).with_name("isolation_forest_model.pkl")
 
 def tune_isolation_forest(X_scaled, param_grid):
     """
@@ -81,7 +84,7 @@ def fit_isolation_forest(X_scaled_df, n_estimators=100, max_samples=128, contami
         X_scaled_df['anomaly_label'] = anomaly_labels
 
         # Save the trained model using pickle
-        with open("isolation_forest_model.pkl", "wb") as model_file:
+        with open(MODEL_PATH, "wb") as model_file:
             pickle.dump(isf_model, model_file)
 
         logger.info(f"Isolation Forest model fitted with n_estimators={n_estimators}, max_samples={max_samples}, contamination={contamination}")

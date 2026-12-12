@@ -4,7 +4,7 @@ from datetime import datetime
 import pandas as pd
 from typing import Optional, Dict, Any, List
 
-from currency import CURRENCY_BY_SYMBOL, DEFAULT_CURRENCY
+from common.currency import CURRENCY_BY_SYMBOL, DEFAULT_CURRENCY
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -198,7 +198,7 @@ def load_and_parse_logs(path: str) -> pd.DataFrame:
 
 
 def main():
-    df = load_and_parse_logs("synthetic_dirty_transaction_logs.csv")
+    df = load_and_parse_logs("datasets/synthetic_dirty_transaction_logs.csv")
     df.to_csv("parsed_data.csv", index=False, encoding="utf-8", na_rep="No data")
     logger.info("Parsed data saved to parsed_data.csv")
 

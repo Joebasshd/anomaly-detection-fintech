@@ -19,11 +19,11 @@ except ImportError:
     import shap  # type: ignore[import]
 
 # Local imports
-import parser as log_parser
-import features
-import model as anomaly_model
-from currency import to_gbp
-from explain import explain_anomaly_naturally
+from batch import features
+from batch import model as anomaly_model
+from batch.explain import explain_anomaly_naturally
+from common import parser as log_parser
+from common.currency import to_gbp
 
 # Setup logging
 logging.basicConfig(level=logging.INFO)
@@ -136,7 +136,7 @@ def process_file(
 
     # Load model and explainability
     logger.info("Loading the trained Isolation Forest model and generating explanations...")
-    with open("isolation_forest_model.pkl", "rb") as model_file:
+    with open(anomaly_model.MODEL_PATH, "rb") as model_file:
         isolation_model = pickle.load(model_file)
 
     explainer = shap.TreeExplainer(isolation_model)

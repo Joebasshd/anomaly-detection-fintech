@@ -3,14 +3,14 @@ import pandas as pd
 import pytest
 import shap
 
-import features
-import main
 from app.config import Settings
+from batch import features, main, model
 
 
 @pytest.fixture
 def in_tmp_dir(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(model, "MODEL_PATH", tmp_path / "model.pkl")
 
 
 def test_each_explanation_uses_its_own_transactions_shap_values(in_tmp_dir, monkeypatch):

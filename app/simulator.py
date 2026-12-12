@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.database import RawLog, Transaction
-from parser import TRANSACTION_KEYWORDS
+from common.parser import TRANSACTION_KEYWORDS
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,12 @@
 # **Anomaly Detection System for Transaction Monitoring**
 
-This project implements an **anomaly detection system** designed to identify unusual or potentially fraudulent transactions in a dataset of user activity. The system uses machine learning models, including **Isolation Forest** and **DBSCAN**, to detect anomalies in transaction data. The project also includes a simple CLI deployment.
+### **[Open the live demo](https://anomaly-detection-fintech.netlify.app)**
+
+[![The dashboard, showing live transactions, alerts to review and a form for sending your own transaction](docs/dashboard.png)](https://anomaly-detection-fintech.netlify.app)
+
+Watch simulated transactions being scored as they arrive, review the alerts, or try to get a suspicious transaction past the system. No login is needed and all the data is synthetic. The free server sleeps when nobody is using it, so the first visit can take a minute or two to load.
+
+This project implements an **anomaly detection system** designed to identify unusual or potentially fraudulent transactions in a dataset of user activity. The system uses machine learning models, including **Isolation Forest** and **DBSCAN**, to detect anomalies in transaction data. It runs as a live web service with a public dashboard.
 
 
 ## **Project Overview**
@@ -11,7 +17,7 @@ The anomaly detection system is designed to analyze user transaction data and fl
 2. **Feature Engineering**: Various features are engineered based on transaction behavior, such as the number of transactions per user, the average transaction amount, and time-based features (e.g., is it a weekend?).
 3. **Modeling**: The **Isolation Forest** and **DBSCAN** models are trained on the engineered features to detect anomalies. The Isolation Forest model is the primary model used for predicting anomalies in deployment, with DBSCAN serving for additional insight into the data.
 4. **Explainability**: The **SHAP** method is used to generate human-readable explanations for the flagged anomalies, providing transparency into the model’s decisions.
-5. **Deployment**: The model is deployed using CLI.
+5. **Deployment**: A FastAPI service parses and scores transactions in real time, and a web dashboard shows the results. See [Real-Time System](#real-time-system).
 
 
 ### **Parsing Logic Explanation**
@@ -125,7 +131,7 @@ The system uses two machine learning models for anomaly detection:
 
 ## **Real-Time System**
 
-Alongside the batch script, `app/` runs the same idea as a live service: transactions arrive in a database as raw log lines and are parsed and scored within a fraction of a second. `frontend/` is a public dashboard where anyone can watch the traffic, review alerts and try to get a transaction past the detectors.
+`app/` is the live service: transactions arrive in a database as raw log lines and are parsed and scored within a fraction of a second. `frontend/` is a public dashboard where anyone can watch the traffic, review alerts and try to get a transaction past the detectors.
 
 ```
 simulator ─┐
@@ -142,7 +148,9 @@ POST /logs ┘   (pending)        (background thread)            (score + reason
 | `app/scoring.py` | Isolation Forest, detection rules and SHAP-based explanations |
 | `app/bootstrap.py`, `app/retraining.py` | Load the CSV as user history; train and retrain the model |
 | `app/api.py`, `app/reports.py` | HTTP endpoints and the shared dashboard snapshot |
-| `currency.py` | Converts amounts to pounds at fixed rates |
+| `common/` | The log parser and currency conversion, shared by the live service and the original analysis |
+| `datasets/` | The historical transaction logs |
+| `batch/` | The original offline analysis: scripts, saved model and notebook |
 | `frontend/` | Static dashboard: plain HTML, CSS and JavaScript with no build step |
 
 ### **Run it**
@@ -215,11 +223,10 @@ Reviews feed back in two ways. A verdict changes that user's baseline immediatel
 * The historical data is synthetic and the anomalies are planted, so detection rates here do not predict real-world performance.
 
 
-## **How to Run the Batch Script**
+## **Reproducing the Original Analysis**
 
-   ```bash
- python main.py synthetic_dirty_transaction_logs.csv --output output.csv
-   ```
+The findings above come from the offline analysis in `batch/`, which is separate from the live service. To run it on the historical data:
 
-
-
+```
+python -m batch.main datasets/synthetic_dirty_transaction_logs.csv --output output.csv
+```

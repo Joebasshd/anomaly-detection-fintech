@@ -25,7 +25,7 @@ class Settings:
     )
     history_csv: Path = field(
         default_factory=lambda: Path(
-            os.getenv("HISTORY_CSV", PROJECT_ROOT / "synthetic_dirty_transaction_logs.csv")
+            os.getenv("HISTORY_CSV", PROJECT_ROOT / "datasets" / "synthetic_dirty_transaction_logs.csv")
         )
     )
     simulator_autostart: bool = field(

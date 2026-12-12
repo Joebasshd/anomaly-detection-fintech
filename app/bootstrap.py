@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.config import Settings
 from app.database import Transaction, build_engine
 from app.scoring import AnomalyScorer
-from currency import to_gbp
-from parser import load_and_parse_logs
+from common.currency import to_gbp
+from common.parser import load_and_parse_logs
 
 logger = logging.getLogger(__name__)
 

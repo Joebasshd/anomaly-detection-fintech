@@ -8,7 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app app
 COPY frontend frontend
-COPY parser.py currency.py synthetic_dirty_transaction_logs.csv ./
+COPY common common
+COPY datasets/synthetic_dirty_transaction_logs.csv datasets/
 
 RUN useradd --create-home appuser && mkdir data && chown appuser data
 USER appuser

@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.database import FAILED, PENDING, PROCESSED, REJECTED, RawLog, Transaction, utc_now
 from app.features import HISTORY_LIMIT, MISSING
 from app.scoring import AnomalyScorer
-from currency import to_gbp
-from parser import parse_record
+from common.currency import to_gbp
+from common.parser import parse_record
 
 logger = logging.getLogger(__name__)
 
